@@ -104,7 +104,7 @@ public class LauncherActivity extends Activity {
         GalaxyStatus(){super(LauncherActivity.this);setContentDescription("Status bar");
             setOnClickListener(v->{controls();enterMotion(false);});}
         @Override protected void onDraw(Canvas c){
-            super.onDraw(c);c.save();float density=getResources().getDisplayMetrics().density;density *= 1.12f; c.scale(density,density);
+            super.onDraw(c);c.save();float density=getResources().getDisplayMetrics().density;density *= 1.064f; c.scale(density,density);
             float w=getWidth()/density, h=getHeight()/density, y=h/2;
             p.setColor(Color.WHITE);p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(14);p.setTextAlign(Paint.Align.LEFT);
             String time=android.text.format.DateFormat.getTimeFormat(LauncherActivity.this).format(new java.util.Date());
@@ -181,11 +181,12 @@ p.setTextAlign(Paint.Align.CENTER);
         reveal=Math.max(0,Math.min(1,p));
         float h=Math.max(dp(300),stage.getHeight());
         boolean effects=performance!=0;
-        savedHome.setTranslationY(-h*.12f*reveal);
-        savedDrawer.setTranslationY(h*(1-reveal));
+        boolean fluid=performance==2||performance==4;
+        savedHome.setTranslationY(-h*(fluid?.055f:.12f)*reveal);
+        savedDrawer.setTranslationY(h*(fluid?.16f:1f)*(1-reveal));
         savedHome.setAlpha(effects?1-(performance==4?.55f:performance==2?.42f:.22f)*reveal:1);
-        savedDrawer.setAlpha(1);
-        float depth=performance==4?.15f:performance==2?.10f:.04f;
+        savedDrawer.setAlpha(fluid?reveal:1);
+        float depth=performance==4?.20f:performance==2?.14f:.04f;
         float hs=effects?1-depth*reveal:1, ds=effects?1-depth+depth*reveal:1;
         savedHome.setScaleX(hs);savedHome.setScaleY(hs);
         savedDrawer.setScaleX(ds);savedDrawer.setScaleY(ds);
@@ -270,6 +271,7 @@ p.setTextAlign(Paint.Align.CENTER);
         if(android.os.Build.VERSION.SDK_INT>=33) registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);
         else registerReceiver(packageChanges,filter);
         home();
+        if (!GraphicsProfile.chosen(this)) GraphicsProfile.choose(this, () -> {performance=GraphicsProfile.quality(this); invalidateLayouts(); home();});
         ui.postDelayed(()->{if(!isDestroyed() && homeVisible && !verticalDrag && !settling && performance!=0 && GraphicsProfile.resolved(this)!=1 && savedDrawer==null){buildingPair=true;drawer();buildingPair=false;home();}},650);
     }
 

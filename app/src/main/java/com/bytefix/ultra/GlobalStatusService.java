@@ -38,7 +38,7 @@ lp.alpha = 0.78f;
  StatusView(Context c){super(c);setContentDescription("ByteFix supplementary status strip");}
  private int battery(){BatteryManager b=getSystemService(BatteryManager.class);return b==null?-1:b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);}
         @Override protected void onDraw(Canvas c){
-            super.onDraw(c);c.save();float density=getResources().getDisplayMetrics().density;density *= 1.12f; c.scale(density,density);
+            super.onDraw(c);c.save();float density=getResources().getDisplayMetrics().density;density *= 1.064f; c.scale(density,density);
             float w=getWidth()/density, h=getHeight()/density, y=h/2;
             p.setColor(Color.WHITE);p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(14);p.setTextAlign(Paint.Align.LEFT);
             String time=android.text.format.DateFormat.getTimeFormat(getContext()).format(new java.util.Date());

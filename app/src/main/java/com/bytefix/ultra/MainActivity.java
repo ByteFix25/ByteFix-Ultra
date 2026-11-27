@@ -14,6 +14,11 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -32,8 +37,8 @@ import java.util.ArrayDeque;
 
 public class MainActivity extends Activity {
 
-    private static final String VERSION = "5.1 ADAPTIVE ALPHA";
-    private static final String BUILD_NUMBER = "051";
+    private static final String VERSION = "5.2 BETA";
+    private static final String BUILD_NUMBER = "052";
 
     private LinearLayout layout;
     private String currentPage = "Settings";
@@ -77,6 +82,7 @@ public class MainActivity extends Activity {
             .getInt("accent", Color.parseColor("#3978FF"));
 
         home();
+        if (!GraphicsProfile.chosen(this)) GraphicsProfile.choose(this, this::home);
         String consolePage = getIntent().getStringExtra("console_page");
         if ("Connections".equals(consolePage) || "Display".equals(consolePage) ||
             "Sounds and vibration".equals(consolePage) || "Storage".equals(consolePage) ||
@@ -226,6 +232,78 @@ getWindow().setAttributes(lp);
     // PAGE ENGINE
     // ==========================================
 
+    private final class SettingsStatus extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        SettingsStatus(){super(MainActivity.this);setContentDescription("Status bar");
+            }
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);c.save();float density=getResources().getDisplayMetrics().density;density *= 1.064f; c.scale(density,density);
+            float w=getWidth()/density, h=getHeight()/density, y=h/2;
+            p.setColor(Color.WHITE);p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(14);p.setTextAlign(Paint.Align.LEFT);
+            String time=android.text.format.DateFormat.getTimeFormat(MainActivity.this).format(new java.util.Date());
+            c.drawText(time,16,y-(p.ascent()+p.descent())/2,p);
+            float left=16+p.measureText(time)+7;
+            BatteryManager manager = getSystemService(BatteryManager.class);
+            int level = manager == null ? -1 :
+                manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);String percent=level>=0&&level<=100?String.valueOf(level):"?";
+            android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);boolean saver=pm!=null&&pm.isPowerSaveMode();
+            float right=w-16, bw=saver?34:27;
+            c.drawRoundRect(right-bw,y-7,right,y+7,7,7,p);
+    if(level>=0 && level<=100){
+        c.save();
+        Path capsule=new Path();
+        capsule.addRoundRect(new RectF(right-bw,y-7,right,y+7),7,7,Path.Direction.CW);
+        c.clipPath(capsule);
+        p.setColor(0xFF888888);
+        c.drawRect(right-bw+bw*level/100f,y-7,right,y+7,p);
+        c.restore();
+    }
+            p.setColor(0xFF222222);p.setTextSize(11);
+p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+p.setTextAlign(Paint.Align.CENTER);
+            c.drawText(percent,right-bw/2+(saver?5:0),y-(p.ascent()+p.descent())/2,p);
+            if(saver){
+    float x=right-bw+7;
+    p.setColor(0xFF444444);
+    p.setStyle(Paint.Style.FILL);
+
+    Path leaf=new Path();
+    leaf.moveTo(x-4,y+2);
+    leaf.cubicTo(x-5,y-4,x+1,y-4,x+5,y-4);
+    leaf.cubicTo(x+6,y+3,x+1,y+4,x-3,y+2);
+    leaf.close();
+    c.drawPath(leaf,p);
+    p.setColor(0xFF444444);
+    p.setStrokeWidth(2.0f);
+    p.setStrokeCap(Paint.Cap.ROUND);
+    c.drawLine(x-6f,y+4f,x-1.5f,y+0.5f,p);
+
+    p.setColor(Color.WHITE);
+    p.setStrokeWidth(0.9f);
+    p.setStrokeCap(Paint.Cap.ROUND);
+    c.drawLine(x-4,y+3,x+1,y-1,p);
+}
+            right-=bw+6;
+            int signal=-1;
+            try{android.telephony.TelephonyManager tm=(android.telephony.TelephonyManager)getSystemService(TELEPHONY_SERVICE);android.telephony.SignalStrength ss=tm.getSignalStrength();if(ss!=null)signal=ss.getLevel();}catch(Exception ignored){}
+            for(int i=0;i<4;i++){p.setColor(i<signal?Color.WHITE:0xFF555555);float x=right-15+i*4; c.drawRect(x,y+6-(4+i*3),x+2.5f,y+6,p);}
+            if(signal<0){p.setColor(Color.WHITE);p.setTextSize(9);c.drawText("?",right-8,y+3,p);}
+            right-=23;
+            boolean wifi=false;int wifiLevel=-1;
+            try{android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);android.net.NetworkCapabilities nc=cm.getNetworkCapabilities(cm.getActiveNetwork());wifi=nc!=null&&nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);if(wifi){android.net.wifi.WifiManager wm=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);wifiLevel=android.net.wifi.WifiManager.calculateSignalLevel(wm.getConnectionInfo().getRssi(),4);}}catch(Exception ignored){}
+            if(wifi){float x=right-9;p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);p.setStrokeCap(Paint.Cap.ROUND);for(int i=0;i<3;i++){float r=4+i*3;p.setColor(wifiLevel<0||i<=wifiLevel?Color.WHITE:0xFF555555);c.drawArc(x-r,y+6-r,x+r,y+6+r,225,90,false,p);}p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);c.drawCircle(x,y+5,1.3f,p);
+    p.setTextSize(8);
+    p.setTextAlign(Paint.Align.LEFT);
+    c.drawText("4",x+8,y-2,p);
+    right-=28;}
+            java.util.List<android.graphics.drawable.Icon> icons=ByteFixNotifications.icons;
+            int count=0;for(android.graphics.drawable.Icon icon:icons){if(count>=4||left+12>right-5)break;try{Drawable d=icon.loadDrawable(MainActivity.this);if(d!=null){d=d.mutate();d.setTint(Color.WHITE);d.setBounds((int)left,(int)(y-6),(int)(left+12),(int)(y+6));d.draw(c);left+=15;count++;}}catch(Exception ignored){}}
+            if(icons.size()>count&&left+4<right){p.setColor(Color.WHITE);c.drawCircle(left+2,y,1.5f,p);}
+            c.restore();postInvalidateDelayed(1500);
+        }
+    }
+
+
     private void page(String name) {
 
         applyTheme();
@@ -269,7 +347,7 @@ getWindow().setAttributes(lp);
             0, -2, 1
         ));
 
-        top.addView(badge("5.1", 0xFF405B85));
+        top.addView(badge("5.2", 0xFF405B85));
         layout.addView(top);
 
         TextView title = text(name.equals("Root") ? "Root — Demo" : name, 34, TEXT);
@@ -287,6 +365,12 @@ getWindow().setAttributes(lp);
         layout.addView(subtitle);
 
         scroll.addView(layout);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(BG);
+        SettingsStatus statusBar = new SettingsStatus();
+        statusBar.setBackgroundColor(Color.BLACK);
+        container.addView(statusBar,new LinearLayout.LayoutParams(-1,dp(27)));
         if (spaceMode) {
             LinearLayout shell = new LinearLayout(this);
             shell.setOrientation(LinearLayout.VERTICAL);
@@ -300,8 +384,9 @@ getWindow().setAttributes(lp);
             spaceDock(dock,"Controls", () -> navigate("Space Control Center"));
             spaceDock(dock,"UI", () -> navigate("Interface selection"));
             shell.addView(dock);
-            setContentView(shell);
-        } else setContentView(scroll);
+            container.addView(shell,new LinearLayout.LayoutParams(-1,0,1));
+        } else container.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(container);
 
         layout.setFocusableInTouchMode(true);
         layout.requestFocus();
@@ -586,15 +671,11 @@ getWindow().setAttributes(lp);
 
         switch (name) {
             case "Software update": {
-                section("BYTEFIX ULTRA");
+                section("BYTEFIX SPACE OS");
                 info("Installed version", VERSION);
                 info("Build", BUILD_NUMBER);
-                info("Update channel", "Alpha");
-                info("Update server", "Not configured yet");
-                row("Check for updates", "Release server required", () -> new AlertDialog.Builder(this)
-                    .setTitle("Updates unavailable")
-                    .setMessage("No release server has been configured. Install a newer APK signed with the same key to update ByteFix Ultra.")
-                    .setPositiveButton("OK", null).show());
+                info("Update channel", "Beta");
+                row("Check for updates", "Open GitHub Releases", () -> startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/ByteFix25/ByteFix-Ultra/releases"))));
                 break;
             }
             case "Root": {
@@ -661,12 +742,13 @@ getWindow().setAttributes(lp);
                 android.content.SharedPreferences prefs = getSharedPreferences("LauncherActivity", MODE_PRIVATE);
                 int selected = GraphicsProfile.quality(this);
                 section("DEVICE OPTIMIZATION");
+                row("Choose your device", "Change device preset", () -> GraphicsProfile.choose(this, () -> openPage("Launcher performance")));
                 info("Detected device", android.os.Build.MODEL);
                 for (int i=0;i<GraphicsProfile.DEVICES.length;i++) {
                     final int choice=i;
                     row((GraphicsProfile.device(this)==i?"✓  ":"")+GraphicsProfile.DEVICES[i],
-                        i==0?"Detect model automatically":i==1?"Small caches / 30 FPS ceiling":i==4?"Large caches / 120 FPS ceiling":"Medium caches / 60 FPS ceiling", () -> {
-                        prefs.edit().putInt("devicePreset",choice).apply();
+                        i==0?"Detect model automatically":i==1?"Small caches / up to 60 FPS":i==4?"Large caches / 120 FPS ceiling":"Medium caches / 60 FPS ceiling", () -> {
+                        prefs.edit().putInt("devicePreset",choice).putBoolean("deviceChosen52",choice!=0).apply();
                         prefs.edit().putInt("performance313",GraphicsProfile.recommended(this)).apply();
                         openPage("Launcher performance");
                     });
