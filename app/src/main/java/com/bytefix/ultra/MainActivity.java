@@ -37,11 +37,12 @@ import java.util.ArrayDeque;
 
 public class MainActivity extends Activity {
 
-    private static final String VERSION = "5.5 BETA";
-    private static final String BUILD_NUMBER = "056";
+    private static final String VERSION = "5.6 BETA";
+    private static final String BUILD_NUMBER = "057";
 
     private LinearLayout layout;
     private String currentPage = "Settings";
+    private boolean reverseMotion;
 
     private boolean spaceMode;
     private String spaceQuality;
@@ -321,7 +322,8 @@ p.setTextAlign(Paint.Align.CENTER);
 
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dp(16), dp(18), dp(16), dp(30));
+        layout.setPadding(dp(18), dp(12), dp(18), dp(32));
+        layout.setClipChildren(false); layout.setClipToPadding(false);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -347,12 +349,14 @@ p.setTextAlign(Paint.Align.CENTER);
             0, -2, 1
         ));
 
-        top.addView(badge("5.5", 0xFF405B85));
+        top.addView(badge("5.6", 0xFF405B85));
         layout.addView(top);
 
-        TextView title = text(name.equals("Root") ? "Root — Demo" : name, 34, TEXT);
+        TextView title = text(name.equals("Root") ? "Root — Demo" : name, 38, TEXT);
         title.setTypeface(null, Typeface.BOLD);
-        title.setPadding(dp(4), dp(28), 0, dp(6));
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setLetterSpacing(-.035f);
+        title.setPadding(dp(4), dp(24), 0, dp(6));
 
         layout.addView(title);
 
@@ -361,7 +365,7 @@ p.setTextAlign(Paint.Align.CENTER);
             12, SECONDARY
         );
 
-        subtitle.setPadding(dp(4), 0, 0, dp(24));
+        subtitle.setPadding(dp(4), 0, 0, dp(20));
         layout.addView(subtitle);
 
         scroll.addView(layout);
@@ -392,13 +396,33 @@ p.setTextAlign(Paint.Align.CENTER);
         layout.setFocusableInTouchMode(true);
         layout.requestFocus();
 
-        int q=GraphicsProfile.quality(this);
-        if (animations && q!=0 && (!spaceMode || !spaceQuality.equals("Eco"))) {
-            layout.setAlpha(q==4?.65f:q==2?.75f:.9f);
-            layout.setTranslationY(dp(q==4?8:q==2?6:0));
-            layout.setScaleX(q==4?.955f:q==2?.975f:1f); layout.setScaleY(q==4?.955f:q==2?.975f:1f);
-            layout.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
-                .setDuration(q==4?340:q==2?280:170).setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f)).start();
+        final boolean backwards = reverseMotion;
+        reverseMotion = false;
+        final LinearLayout incoming = layout;
+        final int q = GraphicsProfile.quality(this);
+        if (motionEnabled() && q != 0) {
+            incoming.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override public boolean onPreDraw() {
+                    if(incoming.getViewTreeObserver().isAlive()) incoming.getViewTreeObserver().removeOnPreDrawListener(this);
+                    if(incoming != layout || !incoming.isAttachedToWindow()) return true;
+                    int visible = Math.max(scroll.getHeight(), dp(320));
+                    int n = 0;
+                    for(int i=0;i<incoming.getChildCount();i++) {
+                        View child=incoming.getChildAt(i);
+                        if(child.getVisibility()!=View.VISIBLE || child.getTop()>visible) continue;
+                        child.animate().cancel();
+                        boolean premium=q==2||q==4;
+                        child.setAlpha(premium?.15f:.55f);
+                        child.setTranslationY(dp((backwards?-1:1)*(premium?14:6)));
+                        child.setScaleX(premium?.965f:1f); child.setScaleY(premium?.965f:1f);
+                        child.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
+                            .setStartDelay(Math.min(110,n++*(q==4?19:12)))
+                            .setDuration(q==4?420:q==2?340:190)
+                            .setInterpolator(new android.view.animation.PathInterpolator(.2f,.75f,.18f,1f)).start();
+                    }
+                    return true;
+                }
+            });
         }
     }
 
@@ -421,9 +445,11 @@ p.setTextAlign(Paint.Align.CENTER);
         search.setTextSize(16);
         search.setTextColor(TEXT);
         search.setHintTextColor(SECONDARY);
-        search.setHint("⌕  Search ByteFix Settings");
+        search.setHint("⌕   Search settings");
+        search.setContentDescription("Search ByteFix settings");
         search.setPadding(dp(20), dp(16), dp(20), dp(16));
-        search.setBackground(round(CARD, 26));
+        search.setBackground(round(CARD, 32));
+        search.setElevation(dp(GraphicsProfile.quality(this)==4?4:0));
 
         layout.addView(search, spacing(16));
         if (spaceMode) spaceTiles();
@@ -590,7 +616,8 @@ p.setTextAlign(Paint.Align.CENTER);
         gradient.setCornerRadius(dp(30));
         hero.setBackground(gradient);
 
-        hero.addView(badge("BYTEFIX SIGNATURE", 0x35FFFFFF));
+        hero.addView(badge("YOUR DEVICE", 0x35FFFFFF));
+        hero.setElevation(dp(GraphicsProfile.quality(this)==4?8:2));
 
         TextView device = text(
             Build.MANUFACTURER.toUpperCase(Locale.ROOT)
@@ -609,7 +636,7 @@ p.setTextAlign(Paint.Align.CENTER);
         ));
 
         hero.addView(text(
-            "\nBattery: " + batteryLevel() + "%",
+            "\nBattery  •  " + (batteryLevel()>=0 && batteryLevel()<=100 ? batteryLevel()+"%" : "Unavailable"),
             15, Color.WHITE
         ));
 
@@ -632,6 +659,7 @@ p.setTextAlign(Paint.Align.CENTER);
             13, Color.WHITE
         ));
 
+        pressMotion(hero);
         hero.setOnClickListener(v -> { if (!currentPage.equals("ByteFix Device Center")) navigate("ByteFix Device Center"); });
 
         layout.addView(hero, spacing(20));
@@ -655,6 +683,7 @@ p.setTextAlign(Paint.Align.CENTER);
         }
 
         String previous = history.pop();
+        reverseMotion = true;
 
         if (previous.equals("Settings")) {
             home();
@@ -2152,7 +2181,7 @@ p.setTextAlign(Paint.Align.CENTER);
         LinearLayout box = new LinearLayout(this);
         box.setGravity(Gravity.CENTER_VERTICAL);
 
-        int padding = compactMode ? 10 : 15;
+        int padding = compactMode ? 10 : 17;
 
         box.setPadding(
             dp(14), dp(padding), dp(14), dp(padding)
@@ -2166,11 +2195,11 @@ p.setTextAlign(Paint.Align.CENTER);
         icon.setGravity(Gravity.CENTER);
 
         icon.setBackground(
-            round(Color.parseColor(color), 17)
+            round(Color.parseColor(color), 15)
         );
 
         box.addView(icon, new LinearLayout.LayoutParams(
-            dp(46), dp(46)
+            dp(48), dp(48)
         ));
 
         LinearLayout words = new LinearLayout(this);
@@ -2193,6 +2222,7 @@ p.setTextAlign(Paint.Align.CENTER);
             box.addView(text("›", 24, SECONDARY));
         }
 
+        pressMotion(box);
         box.setOnClickListener(v -> navigate(name));
 
         layout.addView(box, spacing(8));
@@ -2252,6 +2282,7 @@ p.setTextAlign(Paint.Align.CENTER);
             box.addView(text("›", 25, ACCENT));
         }
 
+        pressMotion(box);
         box.setOnClickListener(v -> action.run());
 
         layout.addView(box, spacing(10));
@@ -2392,6 +2423,30 @@ p.setTextAlign(Paint.Align.CENTER);
         layout.addView(label);
     }
 
+    private boolean motionEnabled() {
+        return animations && android.animation.ValueAnimator.areAnimatorsEnabled()
+            && (!spaceMode || !spaceQuality.equals("Eco"));
+    }
+
+    private void pressMotion(View target) {
+        final int quality=GraphicsProfile.quality(this);
+        if(!motionEnabled() || quality==0) return;
+        final float shrink=quality==4?.955f:quality==2?.975f:.99f;
+        target.setOnTouchListener((v,event)-> {
+            switch(event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    v.animate().cancel(); v.animate().setStartDelay(0).alpha(1f).translationY(0)
+                        .scaleX(shrink).scaleY(shrink).setDuration(95).start(); break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    v.animate().cancel(); v.animate().setStartDelay(0).alpha(1f).translationY(0)
+                        .scaleX(1f).scaleY(1f).setDuration(quality==4?290:180)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(quality==4?1.25f:.7f)).start(); break;
+            }
+            return false;
+        });
+    }
+
     private void hardwareFeature(String name, String feature) {
 
         info(name,
@@ -2431,6 +2486,11 @@ p.setTextAlign(Paint.Align.CENTER);
             shape.setColors(q==2||q==4?new int[]{hi,color,lo}:new int[]{hi,lo});
             shape.setStroke(dp(1),dark?(q==4?0xFF7896C8:0xFF425470):0xFFCBD9ED);
         }
+        if(color==CARD && (q==2||q==4) && !(spaceMode && spaceQuality.equals("Eco"))) {
+            boolean dark=darkMode||spaceMode;
+            shape.setColors(dark ? (q==4?new int[]{0xff34445d,0xff243249,0xff182234}:new int[]{0xff293449,0xff1b2535}) : new int[]{0xffffffff,0xfff5f8ff,0xffe8effa});
+            shape.setStroke(dp(1),dark?0xff495b77:0xffd6e0ee);
+        }
         shape.setCornerRadius(dp(radius));
 
         return shape;
@@ -2440,7 +2500,7 @@ p.setTextAlign(Paint.Align.CENTER);
 
         return new RippleDrawable(
             ColorStateList.valueOf(0x253978FF),
-            round(CARD, 23),
+            round(CARD, 28),
             null
         );
     }
