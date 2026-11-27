@@ -62,3 +62,24 @@ jobs:
       - name: Clean up signing key
         if: always()
         run: rm -f ~/.android/debug.keystore
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v4
+        with:
+          name: ByteFix-Ultra-APK
+          path: release
+
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv release/app-debug.apk release/ByteFix-Ultra.apk
+          gh release create "build-${GITHUB_RUN_NUMBER}"             release/ByteFix-Ultra.apk             --repo "$GITHUB_REPOSITORY"             --title "ByteFix Ultra Build ${GITHUB_RUN_NUMBER}"             --notes "Automatically compiled and signature-verified APK."             --prerelease
