@@ -183,17 +183,17 @@ p.setTextAlign(Paint.Align.CENTER);
         boolean effects=performance!=0;
         boolean fluid=performance==2||performance==4;
         float p2=reveal*reveal*(3-2*reveal);
-        float offset=fluid?(performance==4?.045f:.07f):performance==1?.22f:1f;
-        savedHome.setTranslationY(-h*(fluid?.025f:.10f)*reveal);
+        float offset=fluid?0f:performance==1?.12f:.45f;
+        savedHome.setTranslationY(-h*(fluid?0f:.045f)*reveal);
         savedDrawer.setTranslationY(h*offset*(1-reveal));
-        savedHome.setAlpha(effects?1-(fluid?.48f:.20f)*p2:1);
-        savedDrawer.setAlpha(effects?(fluid?p2:reveal):1);
-        float depth=performance==4?.17f:performance==2?.12f:.035f;
+        savedHome.setAlpha(effects?1-(fluid?.92f:.35f)*p2:1-reveal);
+        savedDrawer.setAlpha(fluid?p2:reveal);
+        float depth=performance==4?.09f:performance==2?.065f:.025f;
         float hs=effects?1-depth*p2:1, ds=effects?1-depth+depth*p2:1;
         savedHome.setScaleX(hs);savedHome.setScaleY(hs);
         savedDrawer.setScaleX(ds);savedDrawer.setScaleY(ds);
         if(android.os.Build.VERSION.SDK_INT>=31 && fluid && GraphicsProfile.resolved(this)==4){
-            float blur=dp(performance==4?12:7)*p2;
+            float blur=dp(performance==4?14:8)*Math.round(p2*12)/12f;
             savedHome.setRenderEffect(blur>.5f?android.graphics.RenderEffect.createBlurEffect(blur,blur,android.graphics.Shader.TileMode.CLAMP):null);
         }
 
@@ -469,8 +469,11 @@ p.setTextAlign(Paint.Align.CENTER);
         LinearLayout dock=new LinearLayout(this);dock.setGravity(Gravity.CENTER);dock.setPadding(dp(4),dp(4),dp(4),dp(4));
         String[] titles={"Phone","Messages","Browser","Camera"};String[] actions={Intent.ACTION_DIAL,Intent.ACTION_MAIN,Intent.ACTION_VIEW,android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA};
         String[] symbols={"☎","▤","◎","◉"};
-        for(int j=0;j<4;j++){final int index=j;TextView icon=label(symbols[j],25,Color.WHITE);icon.setGravity(Gravity.CENTER);icon.setContentDescription(titles[j]);icon.setBackground(surface(j==0?0xff216947:j==1?0xff275a9a:j==2?0xff4f428c:0xff494b55,0xff202630,20));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,dp(44),1);ip.setMargins(dp(8),0,dp(8),0);dock.addView(icon,ip);icon.setOnClickListener(v->{Intent i=new Intent(actions[index]);if(index==1)i=new Intent(Intent.ACTION_SENDTO,android.net.Uri.parse("smsto:"));if(index==2)i.setData(android.net.Uri.parse("https://www.google.com"));openIntent(i);});}
-        root.addView(dock,new LinearLayout.LayoutParams(-1,dp(52)));
+        for(int j=0;j<4;j++){final int index=j;Intent intent=new Intent(actions[index]);if(index==1)intent=new Intent(Intent.ACTION_SENDTO,android.net.Uri.parse("smsto:"));if(index==2)intent.setData(android.net.Uri.parse("https://www.google.com"));final Intent launchIntent=intent;
+            FrameLayout cell=new FrameLayout(this);cell.setContentDescription(titles[j]);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,dp(56),1);dock.addView(cell,ip);
+            ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);try{ResolveInfo info=getPackageManager().resolveActivity(launchIntent,0);if(info!=null)icon.setImageDrawable(info.loadIcon(getPackageManager()));else icon.setImageResource(android.R.drawable.ic_menu_view);}catch(Exception e){icon.setImageResource(android.R.drawable.ic_menu_view);}cell.addView(icon,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.CENTER));
+            cell.setOnClickListener(v->{if(fullEffects()){icon.animate().scaleX(.87f).scaleY(.87f).setDuration(75).withEndAction(()->icon.animate().scaleX(1).scaleY(1).setDuration(130).start()).start();}openIntent(launchIntent);});}
+        root.addView(dock,new LinearLayout.LayoutParams(-1,dp(60)));
     }
     private void switchHome(int target){
         if(target<0||target>=HOME_PAGES||target==homePage||settling)return;
@@ -661,7 +664,7 @@ p.setTextAlign(Paint.Align.CENTER);
         drawerOpen=true;homeVisible=false;searching=false;
         if(pendingSearch!=null) ui.removeCallbacks(pendingSearch);
         if(savedDrawer!=null){if(root!=savedDrawer || savedDrawer.getParent()!=stage || !buildingPair) attach(savedDrawer);renderPage();return;}
-        base();savedDrawer=root;if(performance==2||performance==4)root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF080D17,performance==4?0xFF283D63:0xFF19263C,0xFF05080F}));else root.setBackgroundColor(Color.BLACK);root.setPadding(dp(10),dp(16),dp(10),dp(8));
+        base();savedDrawer=root;if(performance==2||performance==4)root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF0B0D13,wallpaper==2?0xFF302039:wallpaper==1?0xFF101C38:0xFF18191E,0xFF050609}));else root.setBackgroundColor(Color.BLACK);root.setPadding(dp(10),dp(16),dp(10),dp(8));
         LinearLayout tabs=new LinearLayout(this);tabs.setGravity(Gravity.CENTER_VERTICAL);TextView appsTab=label("Apps",16,TEXT);appsTab.setGravity(Gravity.CENTER);tabs.addView(appsTab,new LinearLayout.LayoutParams(0,dp(40),1));TextView launcherTab=label("Launchers",16,TEXT);launcherTab.setGravity(Gravity.CENTER);tabs.addView(launcherTab,new LinearLayout.LayoutParams(0,dp(40),1));launcherTab.setOnClickListener(v->startActivity(new Intent(this,MainActivity.class).putExtra("console_page","Launchers")));TextView menu=label("⋮",24,TEXT);menu.setGravity(Gravity.CENTER);tabs.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(40)));menu.setOnClickListener(v->customize());root.addView(tabs,spacing(4));
         pageBody=new FrameLayout(this);root.addView(pageBody,new LinearLayout.LayoutParams(-1,0,1));
         dots=new LinearLayout(this);dots.setGravity(Gravity.CENTER);root.addView(dots,spacing(18));
