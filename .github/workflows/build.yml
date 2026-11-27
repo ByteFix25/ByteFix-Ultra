@@ -40,8 +40,18 @@ jobs:
           mkdir -p ~/.android
           printf '%s' "$KEYSTORE" | base64 --decode > ~/.android/debug.keystore
 
+      - name: Verify restored signing key
+        run: |
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+
       - name: Compile APK
         run: gradle assembleDebug --no-daemon
+
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee signature.txt
+          grep -q '81cfdcfb3c040c4cbe31c1921f01ad4081a6c3ce018b6c24b2ba71ce8d3038a6' signature.txt
 
       - name: Upload compiled APK
         uses: actions/upload-artifact@v4
