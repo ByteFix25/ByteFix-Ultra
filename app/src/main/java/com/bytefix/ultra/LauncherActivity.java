@@ -65,10 +65,10 @@ public class LauncherActivity extends Activity {
     }
     private void performanceDialog(){
         new android.app.AlertDialog.Builder(this).setTitle("Performance profile")
-            .setSingleChoiceItems(new String[]{"Eco • 30 FPS","Balanced • 45 FPS","Ultra • up to 120 FPS","Eco RX • 30 FPS full effects"},performance,(d,n)->{
+            .setSingleChoiceItems(GraphicsProfile.NAMES,performance,(d,n)->{
                 performance=n;getPreferences(0).edit().putInt("performance313",n).apply();
                 if(pendingWarm!=null)ui.removeCallbacks(pendingWarm);
-                d.dismiss();
+                d.dismiss(); invalidateLayouts(); home();
             }).show();
     }
     private LinearLayout root;
@@ -183,9 +183,10 @@ p.setTextAlign(Paint.Align.CENTER);
         boolean effects=performance!=0;
         savedHome.setTranslationY(-h*.12f*reveal);
         savedDrawer.setTranslationY(h*(1-reveal));
-        savedHome.setAlpha(effects?1-.35f*reveal:1);
+        savedHome.setAlpha(effects?1-(performance==4?.55f:performance==2?.42f:.22f)*reveal:1);
         savedDrawer.setAlpha(1);
-        float hs=effects?1-.06f*reveal:1, ds=effects?.96f+.04f*reveal:1;
+        float depth=performance==4?.15f:performance==2?.10f:.04f;
+        float hs=effects?1-depth*reveal:1, ds=effects?1-depth+depth*reveal:1;
         savedHome.setScaleX(hs);savedHome.setScaleY(hs);
         savedDrawer.setScaleX(ds);savedDrawer.setScaleY(ds);
     }
@@ -243,7 +244,7 @@ p.setTextAlign(Paint.Align.CENTER);
     public void onCreate(Bundle state) {
         super.onCreate(state);
         style = getPreferences(0).getInt("iconStyle31", 5);
-        performance = getPreferences(0).getInt("performance313",2);
+        performance = GraphicsProfile.quality(this);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         iconSize = getPreferences(0).getInt("iconSize41", 66);
         rounding = getPreferences(0).getInt("rounding41", 46);
@@ -269,7 +270,7 @@ p.setTextAlign(Paint.Align.CENTER);
         if(android.os.Build.VERSION.SDK_INT>=33) registerReceiver(packageChanges,filter,Context.RECEIVER_EXPORTED);
         else registerReceiver(packageChanges,filter);
         home();
-        ui.postDelayed(()->{if(!isDestroyed() && homeVisible && !verticalDrag && !settling && performance!=0 && savedDrawer==null){buildingPair=true;drawer();buildingPair=false;home();}},650);
+        ui.postDelayed(()->{if(!isDestroyed() && homeVisible && !verticalDrag && !settling && performance!=0 && GraphicsProfile.resolved(this)!=1 && savedDrawer==null){buildingPair=true;drawer();buildingPair=false;home();}},650);
     }
 
     @Override
@@ -282,7 +283,11 @@ p.setTextAlign(Paint.Align.CENTER);
     @Override
     protected void onResume() {
         super.onResume();
-        performance = getPreferences(0).getInt("performance313", 2);
+        int previous=performance;
+        performance=GraphicsProfile.quality(this);
+        int cache=GraphicsProfile.cache(this);
+        iconCache.resize(cache); originals.resize(cache); pages.resize(GraphicsProfile.pageCache(this));
+        if(previous!=performance && root!=null){invalidateLayouts();home();}
         if(pendingWarm != null) ui.removeCallbacks(pendingWarm);
         // Package broadcasts refresh the list; ordinary resumes reuse views.
         if(root==null) home();
@@ -304,7 +309,10 @@ p.setTextAlign(Paint.Align.CENTER);
         );
 
         d.setCornerRadius(dp(radius));
-        d.setStroke(dp(1), 0xFF303030);
+        if(performance==0){d.setColor(start);}
+        else if(performance==3){d.setColors(new int[]{0xFF424242,start,0xFF191919});d.setStroke(dp(1),0xFF555555);}
+        else if(performance==2||performance==4){d.setColors(new int[]{performance==4?0xFF526A94:0xFF344866,start,0xFF101827});d.setStroke(dp(1),performance==4?0xFF829CC8:0xFF52698F);}
+        else d.setStroke(dp(1),0xFF303030);
         return d;
     }
 
@@ -495,7 +503,7 @@ p.setTextAlign(Paint.Align.CENTER);
         TextView caption = label(name,11,TEXT); caption.setGravity(Gravity.CENTER); caption.setSingleLine(true); caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(caption,new LinearLayout.LayoutParams(-1,-2));
         row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
-        tile.setOnTouchListener((v,e)->{if(fullEffects()||performance==1){int a=e.getActionMasked();if(a==android.view.MotionEvent.ACTION_DOWN){v.animate().scaleX(.94f).scaleY(.94f).setDuration(90).start();}else if(a==android.view.MotionEvent.ACTION_UP||a==android.view.MotionEvent.ACTION_CANCEL){v.animate().scaleX(1).scaleY(1).setDuration(130).start();}}return false;});
+        tile.setOnTouchListener((v,e)->{if(fullEffects()||performance==1){int a=e.getActionMasked();if(a==android.view.MotionEvent.ACTION_DOWN){v.animate().scaleX(performance==4?.86f:performance==2?.90f:.96f).scaleY(performance==4?.86f:performance==2?.90f:.96f).setDuration(90).start();}else if(a==android.view.MotionEvent.ACTION_UP||a==android.view.MotionEvent.ACTION_CANCEL){v.animate().scaleX(1).scaleY(1).setDuration(130).start();}}return false;});
         tile.setOnClickListener(v -> launch(app));
         tile.setOnLongClickListener(v -> {
             new android.app.AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Place on home","Remove from home","App information"},(d,i)->{
@@ -521,8 +529,8 @@ p.setTextAlign(Paint.Align.CENTER);
     private int direction;
     private LinearLayout currentGrid, nextGrid;
     private long lastDrag;
-    private int fps(){return performance==2?Math.max(60,Math.min(120,Math.round(getWindowManager().getDefaultDisplay().getRefreshRate()))):performance==1?45:30;}
-    private boolean fullEffects(){return performance==2 || performance==3;}
+    private int fps(){return Math.max(1,Math.min(GraphicsProfile.cap(this),Math.min(Math.round(getWindowManager().getDefaultDisplay().getRefreshRate()),performance==2||performance==4?120:performance==1?60:30)));}
+    private boolean fullEffects(){return performance==2 || performance==3 || performance==4;}
     private android.view.Choreographer.FrameCallback motion;
     private void stopMotion(){
         if(motion!=null) android.view.Choreographer.getInstance().removeFrameCallback(motion);
@@ -539,12 +547,13 @@ p.setTextAlign(Paint.Align.CENTER);
         currentGrid=null;nextGrid=null;
     }
     private void animateMotion(long duration, java.util.function.Consumer<Float> update,Runnable end){
+        final long adjusted=performance==4?duration*3/2:performance==2?duration*6/5:performance==0?duration*2/3:duration;
         final long[] start={-1},last={-1};
         motion=new android.view.Choreographer.FrameCallback(){public void doFrame(long now){
             if(start[0]<0)start[0]=now;
-            float t=Math.min(1f,(now-start[0])/(duration*1000000f));
+            float t=Math.min(1f,(now-start[0])/(adjusted*1000000f));
             long tick=(now-start[0]+1000000L)*fps()/1000000000L;
-            if(performance==2 || tick>last[0] || t>=1){last[0]=tick;update.accept(1-(1-t)*(1-t)*(1-t));}
+            if(tick>last[0] || t>=1){last[0]=tick;update.accept(1-(1-t)*(1-t)*(1-t));}
             if(t<1)android.view.Choreographer.getInstance().postFrameCallback(this);else{motion=null;end.run();}
         }};android.view.Choreographer.getInstance().postFrameCallback(motion);
     }
@@ -638,7 +647,7 @@ p.setTextAlign(Paint.Align.CENTER);
         drawerOpen=true;homeVisible=false;searching=false;
         if(pendingSearch!=null) ui.removeCallbacks(pendingSearch);
         if(savedDrawer!=null){if(root!=savedDrawer || savedDrawer.getParent()!=stage || !buildingPair) attach(savedDrawer);renderPage();return;}
-        base();savedDrawer=root;root.setBackgroundColor(Color.BLACK);root.setPadding(dp(10),dp(16),dp(10),dp(8));
+        base();savedDrawer=root;if(performance==2||performance==4)root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF080D17,performance==4?0xFF283D63:0xFF19263C,0xFF05080F}));else root.setBackgroundColor(Color.BLACK);root.setPadding(dp(10),dp(16),dp(10),dp(8));
         TextView menu=label("⋮",26,TEXT);menu.setGravity(Gravity.RIGHT);menu.setPadding(0,0,dp(22),0);root.addView(menu,spacing(8));menu.setOnClickListener(v->customize());
         pageBody=new FrameLayout(this);root.addView(pageBody,new LinearLayout.LayoutParams(-1,0,1));
         dots=new LinearLayout(this);dots.setGravity(Gravity.CENTER);root.addView(dots,spacing(18));
@@ -751,7 +760,7 @@ p.setTextAlign(Paint.Align.CENTER);
             int next=current+1<total?current+1:current-1;
             if(next>=0 && pages.get(next)==null) pages.put(next,buildPage(next));
         };
-        if(performance!=0) ui.postDelayed(pendingWarm,performance==1?900:500);
+        if(performance!=0 && GraphicsProfile.resolved(this)!=1) ui.postDelayed(pendingWarm,performance==3?1200:performance==1?900:350);
     }
     private LinearLayout card(LinearLayout parent,String title){LinearLayout c=vertical();c.setPadding(dp(16),dp(14),dp(16),dp(14));c.setBackground(surface(0xFF292929,0xFF292929,24));parent.addView(c,spacing(10));TextView t=label(title,17,TEXT);t.setTypeface(null,Typeface.BOLD);c.addView(t,spacing(12));return c;}
     private void searchScreen(){

@@ -10,8 +10,8 @@ android {
         applicationId 'com.bytefix.ultra'
         minSdk 29
         targetSdk 35
-        versionCode 50
-        versionName '5.0.0-ultra-alpha'
+        versionCode 51
+        versionName '5.1.0-adaptive-alpha'
     }
 
     compileOptions {

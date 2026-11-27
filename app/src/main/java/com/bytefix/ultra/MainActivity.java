@@ -32,8 +32,8 @@ import java.util.ArrayDeque;
 
 public class MainActivity extends Activity {
 
-    private static final String VERSION = "5.0.0 ULTRA ALPHA";
-    private static final String BUILD_NUMBER = "050";
+    private static final String VERSION = "5.1 ADAPTIVE ALPHA";
+    private static final String BUILD_NUMBER = "051";
 
     private LinearLayout layout;
     private String currentPage = "Settings";
@@ -77,6 +77,10 @@ public class MainActivity extends Activity {
             .getInt("accent", Color.parseColor("#3978FF"));
 
         home();
+        String consolePage = getIntent().getStringExtra("console_page");
+        if ("Connections".equals(consolePage) || "Display".equals(consolePage) ||
+            "Sounds and vibration".equals(consolePage) || "Storage".equals(consolePage) ||
+            "About phone".equals(consolePage) || "Launcher performance".equals(consolePage)) navigate(consolePage);
     }
 
     // ==========================================
@@ -232,7 +236,10 @@ getWindow().setAttributes(lp);
         scroll.setVerticalScrollBarEnabled(false);
         if (spaceMode && !spaceQuality.equals("Eco")) scroll.setBackground(new GradientDrawable(
             GradientDrawable.Orientation.TL_BR, new int[]{0xFF080F20,0xFF222C48,0xFF101827}));
-        else scroll.setBackgroundColor(BG);
+        else if (GraphicsProfile.quality(this)==2 || GraphicsProfile.quality(this)==4) {
+            scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                darkMode ? new int[]{0xFF080D19,0xFF202D48,0xFF101622} : new int[]{0xFFEAF2FF,0xFFF8FAFF,0xFFDCE7F8}));
+        } else scroll.setBackgroundColor(BG);
 
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -262,7 +269,7 @@ getWindow().setAttributes(lp);
             0, -2, 1
         ));
 
-        top.addView(badge("5.0", 0xFF405B85));
+        top.addView(badge("5.1", 0xFF405B85));
         layout.addView(top);
 
         TextView title = text(name.equals("Root") ? "Root — Demo" : name, 34, TEXT);
@@ -299,9 +306,13 @@ getWindow().setAttributes(lp);
         layout.setFocusableInTouchMode(true);
         layout.requestFocus();
 
-        if (animations && (!spaceMode || !spaceQuality.equals("Eco"))) {
-            layout.setAlpha(0.5f);
-            layout.animate().alpha(1f).setDuration(180).start();
+        int q=GraphicsProfile.quality(this);
+        if (animations && q!=0 && (!spaceMode || !spaceQuality.equals("Eco"))) {
+            layout.setAlpha(q==4?.45f:.75f);
+            layout.setTranslationY(dp(q==4?22:q==2?12:0));
+            layout.setScaleX(q==4?.975f:1f); layout.setScaleY(q==4?.975f:1f);
+            layout.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
+                .setDuration(q==4?420:q==2?300:180).start();
         }
     }
 
@@ -338,7 +349,7 @@ getWindow().setAttributes(lp);
         section(spaceMode ? "SPACE SERVICES" : "BYTEFIX SIGNATURE");
         category("↻", "#3978FF", "Software update", "Version and release channel", false);
         category("◉", "#3978FF", "Global Status Bar", "Optional supplementary overlay", false);
-        category("⚡", "#3978FF", "Launcher performance", "Eco, Eco RX, Balanced and Ultra", false);
+        category("⚡", "#3978FF", "Launcher performance", "Device presets and five graphics levels", false);
         category("⌘", "#00A896", "Root", "Root console", true);
 
         category("✦", "#6757E8",
@@ -648,21 +659,31 @@ getWindow().setAttributes(lp);
             }
             case "Launcher performance": {
                 android.content.SharedPreferences prefs = getSharedPreferences("LauncherActivity", MODE_PRIVATE);
-                int selected = prefs.getInt("performance313", 2);
-                section("ACTIVE PROFILE");
-                String[] names = {"Eco", "Balanced", "Ultra", "Eco RX"};
-                String[] details = {"30 FPS target • Basic effects", "45 FPS target • Enhanced effects", "up to 120 FPS target • Full effects", "30 FPS target • Full effects"};
-                for (int index : new int[]{0,3,1,2}) {
-                    final int choice = index;
-                    row((selected == index ? "✓  " : "") + names[index], details[index], () -> {
-                        prefs.edit().putInt("performance313", choice).apply();
+                int selected = GraphicsProfile.quality(this);
+                section("DEVICE OPTIMIZATION");
+                info("Detected device", android.os.Build.MODEL);
+                for (int i=0;i<GraphicsProfile.DEVICES.length;i++) {
+                    final int choice=i;
+                    row((GraphicsProfile.device(this)==i?"✓  ":"")+GraphicsProfile.DEVICES[i],
+                        i==0?"Detect model automatically":i==1?"Small caches / 30 FPS ceiling":i==4?"Large caches / 120 FPS ceiling":"Medium caches / 60 FPS ceiling", () -> {
+                        prefs.edit().putInt("devicePreset",choice).apply();
+                        prefs.edit().putInt("performance313",GraphicsProfile.recommended(this)).apply();
+                        openPage("Launcher performance");
+                    });
+                }
+                section("GRAPHICS QUALITY");
+                String[] details = {"Flat cards / no press motion / 30 FPS", "Gradients / light motion / 60 FPS", "Glass-inspired gradients / layered motion / up to 120 FPS", "Metallic gradients / 30 FPS", "Rich highlights / deeper shadows / cinematic motion / up to 120 FPS"};
+                for (int index : new int[]{0,3,1,2,4}) {
+                    final int choice=index;
+                    row((selected==index?"✓  ":"")+GraphicsProfile.NAMES[index],details[index],()->{
+                        prefs.edit().putInt("performance313",choice).apply();
                         openPage("Launcher performance");
                     });
                 }
                 section("ABOUT PERFORMANCE");
-                info("Animation rate", "Targets only; actual frame rate varies");
-                info("Scope", "ByteFix launcher only");
-                row("Return to launcher", "Apply and preview your profile", () -> startActivity(new Intent(this, LauncherActivity.class)));
+                info("Device ceiling",GraphicsProfile.cap(this)+" FPS target, limited by display and workload");
+                info("Scope","ByteFix Settings and launcher; not system-wide tuning");
+                row("Return to launcher","Preview graphics profile",()->startActivity(new Intent(this,LauncherActivity.class)));
                 break;
             }
 
@@ -822,6 +843,7 @@ getWindow().setAttributes(lp);
                 info("Active interface", spaceMode ? "Space UI 2" : "Signature");
                 row("ByteFix Signature", "Original interface", () -> selectSpace(false));
                 row("ByteFix Space UI 2", "Premium dashboard and navigation", () -> selectSpace(true));
+                row("PS4 Mode (Beta, may lag)", "Console-style home and settings preview", () -> startActivity(new Intent(this, ConsoleActivity.class)));
                 section("SPACE PERFORMANCE");
                 for (String quality : new String[]{"Eco", "Balanced", "Ultra"}) {
                     row(quality + (quality.equals(spaceQuality) ? "  ✓" : ""),
@@ -1953,6 +1975,8 @@ getWindow().setAttributes(lp);
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setPadding(dp(16), dp(16), dp(16), dp(16));
         box.setBackground(ripple());
+        int quality=GraphicsProfile.quality(this);
+        box.setElevation(dp(quality==4?7:quality==2?4:quality==1?2:quality==3?1:0));
 
         View sample = new View(this);
         sample.setBackground(round(color, 20));
@@ -2039,6 +2063,8 @@ getWindow().setAttributes(lp);
         );
 
         box.setBackground(ripple());
+        int quality=GraphicsProfile.quality(this);
+        box.setElevation(dp(quality==4?7:quality==2?4:quality==1?2:quality==3?1:0));
 
         TextView icon = text(symbol, 25, Color.WHITE);
         icon.setGravity(Gravity.CENTER);
@@ -2108,6 +2134,8 @@ getWindow().setAttributes(lp);
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setPadding(dp(18), dp(18), dp(18), dp(18));
         box.setBackground(ripple());
+        int quality=GraphicsProfile.quality(this);
+        box.setElevation(dp(quality==4?7:quality==2?4:quality==1?2:quality==3?1:0));
 
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
@@ -2295,6 +2323,17 @@ getWindow().setAttributes(lp);
             shape.setColors(new int[]{0xFF293C57,0xFF17243A});
             shape.setOrientation(GradientDrawable.Orientation.TL_BR);
             shape.setStroke(dp(1), spaceQuality.equals("Ultra") ? 0xFF57769B : 0xFF344963);
+        }
+        int q=GraphicsProfile.quality(this);
+        if(color==CARD && q==0) shape.setColor(color);
+        if(color==CARD && q!=0 && !(spaceMode && spaceQuality.equals("Eco"))) {
+            boolean dark=darkMode||spaceMode;
+            int hi=dark?0xFF384965:0xFFFFFFFF, lo=dark?0xFF131D30:0xFFE5EDFA;
+            if(q==3){hi=dark?0xFF343A46:0xFFF5F6F8;lo=dark?0xFF20242D:0xFFE5E7EC;}
+            if(q==4){hi=dark?0xFF536D98:0xFFFFFFFF;lo=dark?0xFF15233D:0xFFD4E3FA;}
+            shape.setOrientation(GradientDrawable.Orientation.TL_BR);
+            shape.setColors(q==2||q==4?new int[]{hi,color,lo}:new int[]{hi,lo});
+            shape.setStroke(dp(1),dark?(q==4?0xFF7896C8:0xFF425470):0xFFCBD9ED);
         }
         shape.setCornerRadius(dp(radius));
 
