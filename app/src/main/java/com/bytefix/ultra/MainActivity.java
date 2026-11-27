@@ -37,8 +37,8 @@ import java.util.ArrayDeque;
 
 public class MainActivity extends Activity {
 
-    private static final String VERSION = "5.2.1 BETA";
-    private static final String BUILD_NUMBER = "053";
+    private static final String VERSION = "5.3 BETA";
+    private static final String BUILD_NUMBER = "054";
 
     private LinearLayout layout;
     private String currentPage = "Settings";
@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         home();
         if (!GraphicsProfile.chosen(this)) GraphicsProfile.choose(this, this::home);
         String consolePage = getIntent().getStringExtra("console_page");
-        if ("Connections".equals(consolePage) || "Display".equals(consolePage) ||
+        if ("Launchers".equals(consolePage) || "Connections".equals(consolePage) || "Display".equals(consolePage) ||
             "Sounds and vibration".equals(consolePage) || "Storage".equals(consolePage) ||
             "About phone".equals(consolePage) || "Launcher performance".equals(consolePage)) navigate(consolePage);
     }
@@ -347,7 +347,7 @@ p.setTextAlign(Paint.Align.CENTER);
             0, -2, 1
         ));
 
-        top.addView(badge("5.2.1", 0xFF405B85));
+        top.addView(badge("5.3", 0xFF405B85));
         layout.addView(top);
 
         TextView title = text(name.equals("Root") ? "Root — Demo" : name, 34, TEXT);
@@ -382,6 +382,7 @@ p.setTextAlign(Paint.Align.CENTER);
             spaceDock(dock,"Home", () -> home());
             spaceDock(dock,"Device", () -> navigate("Space Observatory"));
             spaceDock(dock,"Controls", () -> navigate("Space Control Center"));
+            spaceDock(dock,"Launchers", () -> navigate("Launchers"));
             spaceDock(dock,"UI", () -> navigate("Interface selection"));
             shell.addView(dock);
             container.addView(shell,new LinearLayout.LayoutParams(-1,0,1));
@@ -393,11 +394,11 @@ p.setTextAlign(Paint.Align.CENTER);
 
         int q=GraphicsProfile.quality(this);
         if (animations && q!=0 && (!spaceMode || !spaceQuality.equals("Eco"))) {
-            layout.setAlpha(q==4?.45f:.75f);
-            layout.setTranslationY(dp(q==4?22:q==2?12:0));
-            layout.setScaleX(q==4?.975f:1f); layout.setScaleY(q==4?.975f:1f);
+            layout.setAlpha(q==4?.65f:q==2?.75f:.9f);
+            layout.setTranslationY(dp(q==4?8:q==2?6:0));
+            layout.setScaleX(q==4?.955f:q==2?.975f:1f); layout.setScaleY(q==4?.955f:q==2?.975f:1f);
             layout.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
-                .setDuration(q==4?420:q==2?300:180).start();
+                .setDuration(q==4?340:q==2?280:170).setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f)).start();
         }
     }
 
@@ -432,6 +433,7 @@ p.setTextAlign(Paint.Align.CENTER);
         }
 
         section(spaceMode ? "SPACE SERVICES" : "BYTEFIX SIGNATURE");
+        category("▦", "#635BEA", "Launchers", "Galaxy Home, Space UI and console simulators", false);
         category("↻", "#3978FF", "Software update", "Version and release channel", false);
         category("◉", "#3978FF", "Global Status Bar", "Optional supplementary overlay", false);
         category("⚡", "#3978FF", "Launcher performance", "Device presets and five graphics levels", false);
@@ -919,6 +921,18 @@ p.setTextAlign(Paint.Align.CENTER);
                 row("Display tests", "Inspect screen colors", () -> navigate("Display laboratory"));
                 row("Space Observatory", "Device telemetry", () -> navigate("Space Observatory"));
                 row("Return to Signature", "Restore the original interface", () -> selectSpace(false));
+                break;
+            case "Launchers":
+                section("HOME EXPERIENCES");
+                row("Galaxy Home", "Samsung-inspired home screen and app drawer", () -> startActivity(new Intent(this,LauncherActivity.class)));
+                row("Space UI 2", "Futuristic dashboard and controls", () -> selectSpace(true));
+                row("ByteFix Signature", "Original settings experience", () -> selectSpace(false));
+                section("SIMULATORS");
+                row("PS4 Mode (Beta, may lag)", "Landscape console interface and arcade", () -> startActivity(new Intent(this,ConsoleActivity.class)));
+                row("Root — Demo", "Simulated terminal; does not root Android", () -> navigate("Root"));
+                section("CUSTOMIZATION");
+                row("Default home app", "Choose the Android home launcher", () -> system(android.provider.Settings.ACTION_HOME_SETTINGS));
+                row("Performance and device", "Configure rendering", () -> navigate("Launcher performance"));
                 break;
             case "Interface selection":
                 betaNotice("Space UI 2 is an in-app workspace. Android itself is unchanged.");
