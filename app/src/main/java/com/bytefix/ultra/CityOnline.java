@@ -9,7 +9,33 @@ final class CityOnline extends View {
  @Override protected void onDetachedFromWindow(){closed=true;worker.shutdownNow();if(mapCache!=null){mapCache.recycle();mapCache=null;}super.onDetachedFromWindow();}
  @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(!focus){dx=dy=0;pointer=-1;}}
  void rect(Canvas c,int color,float x,float y,float w,float h){p.setColor(color);c.drawRect(x,y,x+w,y+h,p);}void circle(Canvas c,int color,float x,float y,float r){p.setColor(color);c.drawCircle(x,y,r,p);}void label(Canvas c,String s,float x,float y,float size){p.setColor(-1);p.setTextSize(size);c.drawText(s,x,y,p);}float clamp(float v,float lo,float hi){return Math.max(lo,Math.min(hi,v));}
- void drawCityGeometry(Canvas c,float left,float top,float right,float bottom){c.drawColor(0xff353c3e);int i0=Math.max(0,(int)(left/CELL)-1),j0=Math.max(0,(int)(top/CELL)-1),i1=Math.min(N-1,(int)(right/CELL)+1),j1=Math.min(N-1,(int)(bottom/CELL)+1);for(int i=i0;i<=i1;i++)for(int j=j0;j<=j1;j++){float x=i*CELL,y=j*CELL;rect(c,0xff777c78,x+ROAD,y+ROAD,CELL-ROAD,CELL-ROAD);rect(c,0xffa5a59a,x+ROAD+5,y+ROAD+5,CELL-ROAD-10,CELL-ROAD-10);int seed=i*31+j*17;float bx=x+ROAD+20,by=y+ROAD+20; if(seed%5==0){rect(c,0xff54734b,bx,by,168,168);for(int t=0;t<6;t++){float px=bx+22+(t%3)*57,py=by+30+(t/3)*90;circle(c,0xff364e37,px+5,py+7,17);circle(c,0xff71905a,px,py,15);}}else{rect(c,0xff303637,bx+12,by+15,164,161);rect(c,0xff565958,bx+5,by+7,158,155);rect(c,new int[]{0xff987c65,0xff8b9397,0xffa5a18c,0xff777e83}[seed%4],bx,by,158,155);rect(c,0xffc5bdae,bx+5,by+5,148,5);rect(c,0xffb0aaa0,bx+5,by+10,4,138);rect(c,0xff575953,bx+149,by+10,5,140);rect(c,0xff575953,bx+5,by+150,149,5);rect(c,0xff525d60,bx+25,by+25,38,30);rect(c,0xff686e6e,bx+95,by+90,35,35);for(int t=0;t<4;t++){rect(c,0xff424e58,bx+10+t*37,by+146,24,6);}}for(int t=0;t<4;t++){rect(c,0xffd6c18a,x+ROAD/2-1,y+ROAD+15+t*48,3,22);rect(c,0xffd6c18a,x+ROAD+15+t*48,y+ROAD/2-1,22,3);}for(int t=0;t<7;t++){rect(c,0xffb5b8b3,x+10+t*14,y+ROAD-12,8,4);rect(c,0xffb5b8b3,x+ROAD-12,y+10+t*14,4,8);}}}
+ void drawTree(Canvas c,float x,float y,int seed){
+  java.util.Random r=new java.util.Random(seed);
+  float radius=14+r.nextFloat()*5;
+  int[] foliage={0xff294b2d,0xff355c35,0xff416b3b,0xff527d43,0xff658e4d,0xff789b58};
+  p.setColor(0x43303b26);c.drawOval(x-radius+7,y-radius+9,x+radius+10,y+radius+13,p);
+  p.setColor(0xff68513a);c.drawCircle(x,y+4,3,p);
+  // Irregular overlapping crown lobes, with upper-left illumination.
+  for(int i=0;i<17;i++){
+   double a=i*2.399963;float d=radius*.78f*(float)Math.sqrt(r.nextFloat());
+   float lx=x+(float)Math.cos(a)*d,ly=y+(float)Math.sin(a)*d;
+   float rr=radius*(.28f+r.nextFloat()*.24f);
+   circle(c,foliage[0],lx,ly,rr+1.4f);
+  }
+  for(int i=0;i<38;i++){
+   double a=i*2.399963;float d=radius*.79f*(float)Math.sqrt(r.nextFloat());
+   float lx=x+(float)Math.cos(a)*d,ly=y+(float)Math.sin(a)*d;
+   float rr=radius*(.14f+r.nextFloat()*.20f);
+   int shade=Math.max(1,Math.min(5,3+(int)((x-lx+y-ly)/radius*1.6f)+r.nextInt(3)-1));
+   circle(c,foliage[shade],lx,ly,rr);
+  }
+  for(int i=0;i<48;i++){
+   double a=r.nextDouble()*Math.PI*2;float d=radius*.78f*(float)Math.sqrt(r.nextFloat());
+   float lx=x+(float)Math.cos(a)*d,ly=y+(float)Math.sin(a)*d;
+   circle(c,foliage[2+r.nextInt(4)],lx,ly,.6f+r.nextFloat()*1.1f);
+  }
+ }
+ void drawCityGeometry(Canvas c,float left,float top,float right,float bottom){c.drawColor(0xff353c3e);int i0=Math.max(0,(int)(left/CELL)-1),j0=Math.max(0,(int)(top/CELL)-1),i1=Math.min(N-1,(int)(right/CELL)+1),j1=Math.min(N-1,(int)(bottom/CELL)+1);for(int i=i0;i<=i1;i++)for(int j=j0;j<=j1;j++){float x=i*CELL,y=j*CELL;rect(c,0xff777c78,x+ROAD,y+ROAD,CELL-ROAD,CELL-ROAD);rect(c,0xffa5a59a,x+ROAD+5,y+ROAD+5,CELL-ROAD-10,CELL-ROAD-10);int seed=i*31+j*17;float bx=x+ROAD+20,by=y+ROAD+20; if(seed%5==0){rect(c,0xff54734b,bx,by,168,168);for(int t=0;t<6;t++){float px=bx+22+(t%3)*57,py=by+30+(t/3)*90;drawTree(c,px,py,seed*31+t);}}else{rect(c,0xff303637,bx+12,by+15,164,161);rect(c,0xff565958,bx+5,by+7,158,155);rect(c,new int[]{0xff987c65,0xff8b9397,0xffa5a18c,0xff777e83}[seed%4],bx,by,158,155);rect(c,0xffc5bdae,bx+5,by+5,148,5);rect(c,0xffb0aaa0,bx+5,by+10,4,138);rect(c,0xff575953,bx+149,by+10,5,140);rect(c,0xff575953,bx+5,by+150,149,5);rect(c,0xff525d60,bx+25,by+25,38,30);rect(c,0xff686e6e,bx+95,by+90,35,35);for(int t=0;t<4;t++){rect(c,0xff424e58,bx+10+t*37,by+146,24,6);}}for(int t=0;t<4;t++){rect(c,0xffd6c18a,x+ROAD/2-1,y+ROAD+15+t*48,3,22);rect(c,0xffd6c18a,x+ROAD+15+t*48,y+ROAD/2-1,22,3);}for(int t=0;t<7;t++){rect(c,0xffb5b8b3,x+10+t*14,y+ROAD-12,8,4);rect(c,0xffb5b8b3,x+ROAD-12,y+10+t*14,4,8);}}}
  Bitmap mapCache; final Paint mapPaint=new Paint(Paint.FILTER_BITMAP_FLAG); final Rect source=new Rect(); final RectF destination=new RectF();
  void city(Canvas c,float left,float top,float right,float bottom){
   if(mapCache==null){drawCityGeometry(c,left,top,right,bottom);return;}
