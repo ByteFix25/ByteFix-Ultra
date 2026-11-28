@@ -37,8 +37,8 @@ import java.util.ArrayDeque;
 
 public class MainActivity extends Activity {
 
-    private static final String VERSION = "5.9 BETA";
-    private static final String BUILD_NUMBER = "060";
+    private static final String VERSION = "5.9.1 BETA";
+    private static final String BUILD_NUMBER = "061";
 
     private LinearLayout layout;
     private String currentPage = "Settings";
@@ -349,7 +349,7 @@ p.setTextAlign(Paint.Align.CENTER);
             0, -2, 1
         ));
 
-        top.addView(badge("5.9", 0xFF405B85));
+        top.addView(badge("5.9.1", 0xFF405B85));
         layout.addView(top);
 
         TextView title = text(name.equals("Root") ? "Root — Demo" : name, 38, TEXT);
